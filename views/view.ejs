@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+	<meta charset="UTF-8">
+	<title>View: <%= data.title %></title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<style>
+		.prose p {
+			margin-bottom: 1rem;
+			line-height: 1.6;
+		}
+
+		/* WORD-WRAP – ENG MUHIM QO‘SHIMCHA (barcha matn va savollarda uzun so‘zlar bo‘linsin) */
+		.prose,
+		.parse-area,
+		.parse-area * {
+			word-break: break-word !important;
+			overflow-wrap: anywhere !important;
+			hyphens: auto;
+		}
+
+		.tab-btn.active {
+			background-color: #2563eb;
+			color: white;
+		}
+
+		.tab-btn {
+			background-color: #f3f4f6;
+			color: #4b5563;
+		}
+
+		.passage-content {
+			display: none;
+		}
+
+		.passage-content.active {
+			display: flex;
+		}
+
+		/* VIEW MODE STYLES */
+		.test-input {
+			border: 1px dashed #cbd5e1;
+			padding: 2px 8px;
+			border-radius: 4px;
+			background: #f8fafc;
+			color: #64748b;
+			cursor: not-allowed;
+		}
+
+		.answer-badge {
+			display: none;
+			margin-left: 6px;
+			font-size: 0.85em;
+			font-weight: bold;
+			color: #15803d;
+			background: #dcfce7;
+			padding: 1px 6px;
+			border-radius: 4px;
+			border: 1px solid #86efac;
+		}
+
+		/* Show Answer Class active bo'lganda */
+		.show-mode .answer-badge {
+			display: inline-block;
+		}
+
+		.show-mode .correct-row {
+			background-color: #dcfce7;
+			border-radius: 4px;
+		}
+
+		.option-row {
+			display: flex;
+			gap: 8px;
+			padding: 4px 8px;
+			margin-bottom: 4px;
+		}
+	</style>
+</head>
+
+<body class="h-screen flex flex-col bg-white overflow-hidden">
+
+	<header class="h-16 bg-white border-b flex items-center justify-between px-6 shrink-0 z-10 shadow-sm">
+		<div class="flex items-center gap-4">
+			<a href="/" class="text-gray-500 hover:text-blue-600 font-medium">Ortga</a>
+			<div>
+				<h1 class="font-bold text-gray-800"><%= data.title %></h1>
+				<span class="text-xs bg-gray-100 px-2 rounded border">View Mode</span>
+			</div>
+		</div>
+
+		<div class="flex gap-2">
+			<% data.sections.forEach((sec, idx)=> { %>
+				<button onclick="showTab(<%= idx %>)"
+					class="tab-btn px-4 py-2 rounded text-sm font-bold border transition <%= idx === 0 ? 'active' : '' %>"
+					id="btn-<%= idx %>">
+					<%= sec.name %>
+				</button>
+			<% }) %>
+		</div>
+
+		<button onclick="toggleAnswers()"
+			class="bg-gray-800 text-white px-4 py-2 rounded font-bold hover:bg-gray-900 transition flex items-center gap-2">
+			Javoblarni Ko'rsatish
+		</button>
+	</header>
+
+	<main class="flex-1 relative overflow-hidden" id="main-container">
+		<% data.sections.forEach((sec, idx)=> { %>
+			<div id="tab-<%= idx %>" class="passage-content h-full w-full flex-row <%= idx === 0 ? 'active' : '' %>">
+				<div class="w-1/2 border-r border-gray-200 flex flex-col bg-white">
+					<div class="bg-gray-50 px-4 py-2 border-b text-xs font-bold text-gray-500 uppercase">
+						<%= sec.name %>: Context
+					</div>
+					<div class="flex-1 overflow-y-auto p-8 prose max-w-none text-gray-800"><%- sec.context %></div>
+				</div>
+				<div class="w-1/2 flex flex-col bg-gray-50">
+					<div class="bg-gray-100 px-4 py-2 border-b text-xs font-bold text-gray-600 uppercase">
+						<%= sec.name %>: Questions
+					</div>
+					<div class="parse-area flex-1 overflow-y-auto p-8 prose max-w-none text-gray-800"><%- sec.question %></div>
+				</div>
+			</div>
+		<% }) %>
+	</main>
+
+	<script>
+		document.addEventListener('DOMContentLoaded', () => {
+			document.querySelectorAll('.parse-area').forEach(el => parseHTML(el))
+		})
+
+		function showTab(idx) {
+			document.querySelectorAll('.passage-content').forEach(e => e.classList.remove('active'))
+			document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+			document.getElementById(`tab-${idx}`).classList.add('active')
+			document.getElementById(`btn-${idx}`).classList.add('active')
+		}
+
+		function toggleAnswers() {
+			document.getElementById('main-container').classList.toggle('show-mode')
+		}
+
+		function parseHTML(container) {
+			let html = container.innerHTML
+
+			// Input
+			html = html.replace(/\[\*(.*?)\]/g, (m, ans) =>
+				`<input type="text" disabled class="test-input" placeholder="___"> <span class="answer-badge">${ans.trim()}</span>`
+			)
+
+			// Select
+			html = html.replace(/\[([^\]]*\*\*[^\]]*)\]/g, (m, content) => {
+				let ans = ""
+				const opts = content.split(',').map(s => {
+					if (s.trim().endsWith('**')) ans = s.replace('**', '').trim()
+					return `<option disabled>${s.replace('**', '').trim()}</option>`
+				}).join('')
+				return `<select disabled class="test-input">${opts}</select> <span class="answer-badge">${ans}</span>`
+			})
+
+			container.innerHTML = html
+
+			// Lists
+			container.querySelectorAll('ul').forEach(ul => {
+				const items = ul.querySelectorAll('li')
+				let isTest = false
+				items.forEach(li => { if (li.innerText.includes('[-]')) isTest = true })
+
+				if (isTest) {
+					const div = document.createElement('div')
+					div.className = "mb-4 bg-white p-4 rounded shadow-sm"
+					items.forEach(li => {
+						let txt = li.innerText
+						let corr = false
+						if (txt.includes('[-]')) { corr = true; txt = txt.replace('[-]', '').trim() }
+
+						const row = document.createElement('div')
+						row.className = `option-row ${corr ? 'correct-row' : ''}`
+						row.innerHTML = `
+                            <input type="checkbox" disabled ${corr ? 'checked' : ''}> 
+                            <span>${txt}</span> 
+                            ${corr ? '<span class="answer-badge">Correct</span>' : ''}
+                        `
+						div.appendChild(row)
+					})
+					ul.replaceWith(div)
+				}
+			})
+		}
+	</script>
+</body>
+
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+	<meta charset="UTF-8">
+	<title><%= data.title %></title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<style>
+		.prose p {
+			margin-bottom: 1rem;
+			line-height: 1.6;
+		}
+
+		/* WORD-WRAP – ENG MUHIM QO‘SHIMCHA (barcha matn va savollarda uzun so‘zlar bo‘linsin) */
+		.prose,
+		.parse-area,
+		.parse-area * {
+			word-break: break-word !important;
+			overflow-wrap: anywhere !important;
+			hyphens: auto;
+		}
+
+		.tab-btn.active {
+			background-color: #2563eb;
+			color: white;
+		}
+
+		.tab-btn {
+			background-color: #f3f4f6;
+			color: #4b5563;
+		}
+
+		.passage-content {
+			display: none;
+		}
+
+		.passage-content.active {
+			display: flex;
+		}
+
+		.test-input {
+			border: 1px solid #cbd5e1;
+			padding: 2px 8px;
+			border-radius: 4px;
+			background: #f8fafc;
+			color: #334155;
+			font-weight: 600;
+		}
+
+		.correct-bg {
+			background-color: #dcfce7 !important;
+		}
+
+		.wrong-bg {
+			background-color: #fee2e2 !important;
+		}
+
+		.missed-bg {
+			background-color: #fef9c3 !important;
+		}
+
+		.status-icon {
+			margin-left: auto;
+			font-weight: bold;
+		}
+
+		.option-row {
+			display: flex;
+			gap: 8px;
+			padding: 6px 12px;
+			margin-bottom: 4px;
+			cursor: pointer;
+			border-radius: 4px;
+		}
+
+		.option-row:hover {
+			background-color: #f1f5f9;
+		}
+	</style>
+</head>
+
+<body class="h-screen flex flex-col bg-white overflow-hidden">
+
+	<header class="h-16 bg-white border-b flex items-center justify-between px-6 shrink-0 z-10 shadow-sm">
+		<div class="flex items-center gap-4">
+			<a href="/" class="text-gray-500 hover:text-blue-600 font-medium">Chiqish</a>
+			<div>
+				<h1 class="font-bold text-gray-800"><%= data.title %></h1>
+			</div>
+		</div>
+
+		<div class="flex gap-2">
+			<% data.sections.forEach(function(sec, idx) { %>
+				<button onclick="showTab(<%= idx %>)"
+					class="tab-btn px-4 py-2 rounded text-sm font-bold border transition <%= idx === 0 ? 'active' : '' %>"
+					id="btn-<%= idx %>">
+					<%= sec.name %>
+				</button>
+			<% }); %>
+		</div>
+
+		<div class="flex items-center gap-4">
+			<div id="score" class="hidden font-bold text-lg px-3 py-1 bg-gray-100 rounded"></div>
+			<button onclick="checkAll()"
+				class="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700">TEKSHIRISH</button>
+		</div>
+	</header>
+
+	<main class="flex-1 relative overflow-hidden">
+		<% data.sections.forEach((sec, idx)=> { %>
+			<div id="tab-<%= idx %>" class="passage-content h-full w-full flex-row <%= idx === 0 ? 'active' : '' %>">
+				<div class="w-1/2 border-r border-gray-200 flex flex-col bg-white">
+					<div class="bg-gray-50 px-4 py-2 border-b text-xs font-bold text-gray-500 uppercase">
+						<%= sec.name %>: Context
+					</div>
+					<div class="flex-1 overflow-y-auto p-8 prose max-w-none text-gray-800"><%- sec.context %></div>
+				</div>
+				<div class="w-1/2 flex flex-col bg-blue-50/30">
+					<div class="bg-blue-50 px-4 py-2 border-b text-xs font-bold text-blue-600 uppercase">
+						<%= sec.name %>: Questions
+					</div>
+					<div class="parse-area flex-1 overflow-y-auto p-8 prose max-w-none text-gray-800"><%- sec.question %></div>
+				</div>
+			</div>
+		<% }) %>
+	</main>
+
+	<script>
+		document.addEventListener('DOMContentLoaded', () => {
+			document.querySelectorAll('.parse-area').forEach(el => parseHTML(el))
+		})
+
+		function showTab(idx) {
+			document.querySelectorAll('.passage-content').forEach(e => e.classList.remove('active'))
+			document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+			document.getElementById(`tab-${idx}`).classList.add('active')
+			document.getElementById(`btn-${idx}`).classList.add('active')
+		}
+
+		function parseHTML(container) {
+			let html = container.innerHTML
+			// Input
+			html = html.replace(/\[\*(.*?)\]/g, (m, ans) => `<input type="text" class="test-input check-input" data-correct="${ans.trim()}" placeholder="...">`)
+			// Select
+			html = html.replace(/\[([^\]]*\*\*[^\]]*)\]/g, (m, c) => {
+				let ans = ""
+				const opts = c.split(',').map(s => {
+					let txt = s.trim()
+					if (txt.endsWith('**')) { txt = txt.replace('**', ''); ans = txt }
+					return `<option value="${txt}">${txt}</option>`
+				}).join('')
+				return `<select class="test-input check-select" data-correct="${ans}"><option value="" disabled selected>Tanlang</option>${opts}</select>`
+			})
+			container.innerHTML = html
+			// List
+			container.querySelectorAll('ul').forEach(ul => {
+				const items = ul.querySelectorAll('li')
+				let isTest = false, count = 0
+				items.forEach(li => { if (li.innerText.includes('[-]')) { isTest = true; count++ } })
+
+				if (isTest) {
+					const type = count > 1 ? 'checkbox' : 'radio'
+					const name = Math.random().toString(36).substr(2, 9)
+					const div = document.createElement('div')
+					div.className = "mb-4 bg-white p-4 rounded shadow-sm"
+					items.forEach(li => {
+						let txt = li.innerText; let corr = false
+						if (txt.includes('[-]')) { corr = true; txt = txt.replace('[-]', '').trim() }
+						const lbl = document.createElement('label')
+						lbl.className = "option-row"
+						lbl.innerHTML = `<input type="${type}" name="grp_${name}" class="check-list" data-correct="${corr}"> <span>${txt}</span> <span class="status-icon"></span>`
+						div.appendChild(lbl)
+					})
+					ul.replaceWith(div)
+				}
+			})
+		}
+
+		function checkAll() {
+			let total = 0, correct = 0
+			// Inputs/Selects
+			document.querySelectorAll('.check-input, .check-select').forEach(el => {
+				total++
+				el.classList.remove('bg-green-100', 'bg-red-100', 'border-green-500', 'border-red-500')
+				if (el.nextSibling && el.nextSibling.className && el.nextSibling.className.includes('hint')) el.nextSibling.remove()
+				if (el.value.toLowerCase() === el.dataset.correct.toLowerCase() && el.value !== '') {
+					correct++; el.classList.add('bg-green-100', 'border-green-500')
+				} else {
+					el.classList.add('bg-red-100', 'border-red-500')
+					const sp = document.createElement('span'); sp.className = "hint text-xs font-bold text-red-600 ml-2"; sp.innerText = `(${el.dataset.correct})`
+					el.parentNode.insertBefore(sp, el.nextSibling)
+				}
+			})
+			// Lists
+			const groups = {}
+			document.querySelectorAll('.check-list').forEach(i => { if (!groups[i.name]) groups[i.name] = []; groups[i.name].push(i) })
+			for (let g in groups) {
+				total++
+				const opts = groups[g]; let gCorr = true, sel = false
+				opts.forEach(o => {
+					const row = o.parentElement; const icn = row.querySelector('.status-icon')
+					row.classList.remove('correct-bg', 'wrong-bg', 'missed-bg'); icn.innerText = ''
+					if (o.checked) sel = true
+					if (o.checked && o.dataset.correct === "true") { row.classList.add('correct-bg'); icn.innerText = 'Correct' }
+					else if (o.checked && o.dataset.correct !== "true") { row.classList.add('wrong-bg'); icn.innerText = 'Wrong'; gCorr = false }
+					else if (!o.checked && o.dataset.correct === "true") { row.classList.add('missed-bg'); icn.innerText = '!'; gCorr = false }
+				})
+				if (!sel) gCorr = false
+				if (gCorr) correct++
+			}
+			const scr = document.getElementById('score')
+			scr.innerText = `Natija: ${correct} / ${total}`
+			scr.classList.remove('hidden')
+			scr.className = `font-bold text-lg px-4 py-1 rounded block ${correct === total ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`
+			if (correct === total) alert("100% To'g'ri!")
+		}
+	</script>
+</body>
+
+</html>

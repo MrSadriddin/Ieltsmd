@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IELTS Test Manager</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --background: 0 0% 100%;      /* #ffffff */
+      --foreground: 240 10% 3.9%;   /* #000000 ga yaqin */
+      --card: 0 0% 100%;            /* #ffffff */
+      --card-foreground: 240 10% 3.9%;
+      --border: 240 5.9% 90%;       /* #e5e7eb */
+      --primary: 0 0% 9%;           /* #171717 (qora) */
+      --primary-foreground: 0 0% 98%; /* #fafafa */
+      --muted: 240 4.8% 95.9%;      /* #f4f4f5 */
+      --muted-foreground: 240 3.8% 46.1%; /* #71717a */
+      --radius: 0.75rem;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-white text-gray-900 antialiased">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
+    <div class="container mx-auto flex h-16 items-center justify-between px-4">
+      <div class="flex items-center gap-4">
+        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-black text-white text-xl font-bold">
+          <i class="fas fa-book"></i>
+        </div>
+        <h1 class="hidden text-2xl font-bold sm:block">IELTS Tests</h1>
+        <h1 class="text-xl font-bold sm:hidden">IELTS</h1>
+      </div>
+
+      <a href="/create/step1"
+        class="inline-flex items-center gap-2 rounded-lg bg-black px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 transition-all">
+        <i class="fas fa-plus"></i>
+        <span class="hidden sm:inline">Yangi Test</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="container mx-auto max-w-7xl px-4 py-12">
+    <% if (tests.length === 0) { %>
+      <div class="flex flex-col items-center justify-center min-h-[60vh] text-center">
+        <div class="mb-8 flex h-28 w-28 items-center justify-center rounded-full bg-gray-100 text-7xl">
+          <i class="fas fa-book-open text-gray-600"></i>
+        </div>
+        <h2 class="mb-4 text-3xl font-bold tracking-tight">Hozircha testlar yoʻq</h2>
+        <p class="mb-8 max-w-md text-gray-600">
+          Birinchi IELTS testingizni yarating va boshlang!
+        </p>
+        <a href="/create/step1"
+          class="inline-flex items-center gap-3 rounded-lg bg-black px-8 py-3.5 text-base font-medium text-white hover:bg-gray-800 transition-shadow">
+          <i class="fas fa-plus"></i>
+          Yangi Test Yaratish
+        </a>
+      </div>
+    <% } else { %>
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <% tests.forEach(test => { %>
+          <div class="group flex flex-col rounded-xl border border-gray-200 bg-white shadow-sm transition-all hover:shadow-lg hover:-translate-y-1 h-full">
+            <!-- Kontent qismi (yuqoridan o'sadi) -->
+            <div class="flex-1 p-6">
+              <h3 class="mb-3 text-xl font-semibold tracking-tight line-clamp-2 group-hover:text-black transition-colors">
+                <%= test.title %>
+              </h3>
+
+              <div class="flex flex-wrap items-center gap-3 text-sm text-gray-600">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-1 text-xs font-medium text-black">
+                  <i class="fas fa-tag"></i>
+                  <%= test.mainType %>
+                </span>
+                <% if (test.subType) { %>
+                  <span><%= test.subType %></span>
+                  <span class="text-gray-400">•</span>
+                <% } %>
+                <span><%= test.sectionsCount %> passage</span>
+              </div>
+            </div>
+
+            <!-- Tugmalar – har doim pastda -->
+            <div class="border-t border-gray-200 p-4">
+              <div class="grid grid-cols-2 gap-3">
+                <a href="/view/<%= test.filename %>" class="w-full">
+                  <button class="flex w-full h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white text-sm font-medium hover:bg-gray-50 transition-colors">
+                    <i class="fas fa-eye"></i> Koʻrish
+                  </button>
+                </a>
+
+                <a href="/read/<%= test.filename %>" class="w-full">
+                  <button class="flex w-full h-10 items-center justify-center gap-2 rounded-lg bg-black text-white text-sm font-medium hover:bg-gray-800 transition-colors">
+                    <i class="fas fa-play"></i> Boshlash
+                  </button>
+                </a>
+
+                <a href="/edit/<%= test.filename %>" class="w-full">
+                  <button class="flex w-full h-10 items-center justify-center rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                </a>
+
+                <button onclick="openDeleteModal('<%= test.filename %>')"
+                  class="flex w-full h-10 items-center justify-center rounded-lg border border-gray-300 text-red-600 hover:bg-red-50 transition-colors">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </main>
+
+  <!-- Delete Modal -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-xl border border-gray-200 bg-white shadow-2xl">
+      <div class="p-6">
+        <div class="mb-5 flex items-center gap-4">
+          <div class="flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
+            <i class="fas fa-exclamation-triangle text-2xl text-red-600"></i>
+          </div>
+          <h3 class="text-xl font-semibold">Testni oʻchirish</h3>
+        </div>
+        <p class="mb-6 text-sm text-gray-600">
+          Bu amalni ortga qaytarib boʻlmaydi. Davom etasizmi?
+        </p>
+        <div class="flex gap-3">
+          <button onclick="closeDeleteModal()"
+            class="flex-1 h-10 rounded-lg border border-gray-300 bg-white text-sm font-medium hover:bg-gray-50 transition-colors">
+            Bekor qilish
+          </button>
+          <button id="confirmDelete"
+            class="flex-1 h-10 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors">
+            Oʻchirish
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="fixed bottom-6 right-6 z-50 space-y-3"></div>
+
+  <script>
+    // Toast
+    function showToast(msg, type = "success") {
+      const toast = document.createElement("div");
+      toast.className = `flex items-center gap-3 rounded-lg px-5 py-3 text-sm font-medium shadow-xl transition-all ${
+        type === "error" ? "bg-red-600 text-white" : "bg-black text-white"
+      }`;
+      toast.innerHTML = `
+        <i class="fas ${type === "error" ? "fa-times-circle" : "fa-check-circle"}"></i>
+        <span>${msg}</span>
+      `;
+      document.getElementById("toastContainer").appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Delete modal
+    let fileToDelete = null;
+    const modal = document.getElementById("deleteModal");
+    const confirmBtn = document.getElementById("confirmDelete");
+
+    window.openDeleteModal = (filename) => {
+      fileToDelete = filename;
+      modal.classList.remove("hidden");
+    };
+
+    window.closeDeleteModal = () => {
+      fileToDelete = null;
+      modal.classList.add("hidden");
+    };
+
+    confirmBtn.onclick = async () => {
+      if (!fileToDelete) return;
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Oʻchirilmoqda...';
+
+      try {
+        const res = await fetch(`/delete/${fileToDelete}`, { method: "POST" });
+        if (res.ok) {
+          showToast("Test muvaffaqiyatli oʻchirildi");
+          setTimeout(() => location.reload(), 1000);
+        } else {
+          showToast("Xatolik yuz berdi", "error");
+        }
+      } catch {
+        showToast("Internet aloqasi yoʻq", "error");
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = "Oʻchirish";
+        closeDeleteModal();
+      }
+    };
+
+    // Modal tashqarisiga bosganda yopiladi
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeDeleteModal();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<title>Edit: <%= filename %>
+	</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<script src="https://cdn.tiny.cloud/1/b9wigktrcf89rmr1t26bm390tttmt8u9lwnmg0nvesbg4u6i/tinymce/6/tinymce.min.js"
+		referrerpolicy="origin"></script>
+	<script>
+		tinymce.init({
+			selector: '.editor-area',
+			height: '100%',
+			menubar: false, statusbar: false, resize: false,
+			plugins: 'lists link image table code help wordcount',
+			toolbar: 'undo redo | bold italic underline | bullist numlist | alignleft aligncenter alignright',
+			content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:16px; margin: 15px; }'
+		});
+	</script>
+	<style>
+		.tox-tinymce {
+			border: none !important;
+		}
+	</style>
+</head>
+
+<body class="h-screen flex flex-col overflow-hidden bg-white">
+
+	<form action="/edit/<%= filename %>" method="POST" class="h-full flex flex-col">
+		<header class="h-16 bg-yellow-50 border-b flex items-center justify-between px-6 shrink-0 z-10">
+			<input type="text" name="title" value="<%= title %>" required
+				class="text-xl font-bold text-gray-800 bg-transparent outline-none w-1/2">
+
+			<div class="flex gap-4">
+				<a href="/read/<%= filename %>" class="text-gray-500 hover:text-gray-700 flex items-center">Bekor qilish</a>
+				<button type="submit"
+					class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2 rounded font-bold shadow transition">
+					YANGILASH
+				</button>
+			</div>
+		</header>
+
+		<main class="flex-1 flex flex-row overflow-hidden">
+			<div class="w-1/2 flex flex-col border-r border-gray-300">
+				<div class="bg-gray-100 py-2 px-4 text-xs font-bold text-gray-500 uppercase border-b">Context</div>
+				<div class="flex-1 relative">
+					<textarea name="context" class="editor-area"><%= context %></textarea>
+				</div>
+			</div>
+
+			<div class="w-1/2 flex flex-col">
+				<div class="bg-gray-100 py-2 px-4 text-xs font-bold text-gray-500 uppercase border-b">Question</div>
+				<div class="flex-1 relative">
+					<textarea name="question" class="editor-area"><%= question %></textarea>
+				</div>
+			</div>
+		</main>
+	</form>
+</body>
+
+</html>

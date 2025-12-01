@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <title><%= isEdit ? 'Tahrirlash' : 'Yaratish' %></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tiny.cloud/1/b9wigktrcf89rmr1t26bm390tttmt8u9lwnmg0nvesbg4u6i/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-gray-50">
+
+    <form id="mainForm" action="/save" method="POST" class="h-full flex flex-col">
+        <input type="hidden" name="metaFilename" value="<%= metaFilename %>">
+        <input type="hidden" name="mainType" value="<%= mainType %>">
+        <input type="hidden" name="subType" value="<%= subType %>">
+        
+        <input type="hidden" name="sectionsJSON" id="sectionsJSON">
+
+        <header class="h-16 bg-white border-b flex items-center justify-between px-6 shrink-0 z-10">
+            <div class="w-1/3">
+                <input type="text" name="title" value="<%= title %>" class="font-bold text-lg border-b border-dashed w-full outline-none focus:border-blue-500" required placeholder="Test Sarlavhasi">
+            </div>
+            
+            <div class="flex bg-gray-100 p-1 rounded-lg gap-1 overflow-x-auto" id="tabs-container">
+                </div>
+
+            <div class="flex gap-2">
+                <a href="/" class="text-gray-500 hover:text-gray-700 flex items-center px-2 text-sm">Bekor</a>
+                
+                <button type="button" onclick="deleteCurrentSection()" class="bg-red-100 hover:bg-red-200 text-red-600 px-3 py-1 rounded font-bold text-sm border border-red-200" title="Joriy passageni o'chirish">
+                    🗑
+                </button>
+
+                <button type="button" onclick="addSection()" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded font-bold text-sm shadow flex items-center gap-1">
+                    <span>+</span> Passage
+                </button>
+                
+                <button type="button" onclick="submitForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded font-bold shadow transition">
+                    <%= isEdit ? 'YANGILASH' : 'SAQLASH' %>
+                </button>
+            </div>
+        </header>
+
+        <div class="bg-yellow-50 px-4 py-1 text-xs text-center border-b text-gray-600 flex justify-center gap-6">
+            <span>🔤 <b>Input:</b> [*answer]</span>
+            <span>🔽 <b>Select:</b> [A, B**, C]</span>
+            <span>✅ <b>List:</b> [-]True</span>
+        </div>
+
+        <main class="flex-1 flex flex-row overflow-hidden relative">
+            <div class="w-1/2 flex flex-col border-r border-gray-300 bg-white">
+                <div class="bg-gray-100 px-4 py-2 text-xs font-bold uppercase border-b text-gray-600">Context</div>
+                <div class="flex-1 relative">
+                    <textarea id="editor-context" class="editor-area"></textarea>
+                </div>
+            </div>
+            <div class="w-1/2 flex flex-col bg-white">
+                <div class="bg-blue-50 px-4 py-2 text-xs font-bold text-blue-600 uppercase border-b">Questions</div>
+                <div class="flex-1 relative">
+                    <textarea id="editor-question" class="editor-area"></textarea>
+                </div>
+            </div>
+        </main>
+    </form>
+
+    <script>
+        // 1. Serverdan ma'lumotni olish
+        let sections = <%- JSON.stringify(sections) %>;
+        let activeIndex = 0;
+
+        // 2. TinyMCE ni sozlash
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTabs();
+
+            tinymce.init({
+                selector: '.editor-area',
+                height: '100%',
+                menubar: true, statusbar: true, resize: true,
+                plugins: 'lists link code wordcount',
+                toolbar: 'undo redo | bold italic | bullist numlist | removeformat',
+                content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:16px; margin: 15px; }',
+                
+                init_instance_callback: function (editor) {
+                    if (sections && sections.length > 0) {
+                        loadDataToEditor(activeIndex);
+                    }
+                }
+            });
+        });
+
+        // 3. Tablarni chizish
+        function renderTabs() {
+            const container = document.getElementById('tabs-container');
+            container.innerHTML = '';
+
+            sections.forEach((sec, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; 
+                btn.className = `px-4 py-1.5 text-sm font-medium rounded-md whitespace-nowrap transition ${idx === activeIndex ? 'bg-white text-blue-600 shadow' : 'text-gray-500 hover:text-gray-700'}`;
+                btn.innerText = sec.name;
+                btn.onclick = () => switchTab(idx);
+                container.appendChild(btn);
+            });
+        }
+
+        // 4. Tabni almashtirish
+        function switchTab(newIndex) {
+            if (newIndex === activeIndex) return;
+            saveCurrentData();
+            activeIndex = newIndex;
+            loadDataToEditor(newIndex);
+            renderTabs();
+        }
+
+        // 5. Yangi Passage qo'shish
+        function addSection() {
+            saveCurrentData();
+            const num = sections.length + 1;
+            sections.push({
+                name: `Passage ${num}`,
+                context: "",
+                question: "",
+                file: ""
+            });
+            activeIndex = sections.length - 1;
+            loadDataToEditor(activeIndex);
+            renderTabs();
+        }
+
+        // 6. YANGI: Passage o'chirish
+        function deleteCurrentSection() {
+            if (sections.length <= 1) {
+                alert("Kamida bitta Passage bo'lishi shart!");
+                return;
+            }
+
+            if (!confirm("Ushbu bo'limni (Passage) o'chirmoqchimisiz?")) return;
+
+            // 1. Arraydan o'chiramiz
+            sections.splice(activeIndex, 1);
+
+            // 2. Active Indexni to'g'irlaymiz
+            // Agar oxirgisini o'chirgan bo'lsak, indexni bitta kamaytiramiz
+            if (activeIndex >= sections.length) {
+                activeIndex = sections.length - 1;
+            }
+
+            // 3. Yangi ma'lumotni yuklaymiz
+            loadDataToEditor(activeIndex);
+
+            // 4. Tablarni yangilaymiz
+            renderTabs();
+        }
+
+        // 7. Ma'lumotni saqlash (Arrayga)
+        function saveCurrentData() {
+            const ctxEditor = tinymce.get('editor-context');
+            const qstEditor = tinymce.get('editor-question');
+
+            if (ctxEditor && qstEditor && sections[activeIndex]) {
+                sections[activeIndex].context = ctxEditor.getContent();
+                sections[activeIndex].question = qstEditor.getContent();
+            }
+        }
+
+        // 8. Ma'lumotni yuklash (Editoga)
+        function loadDataToEditor(index) {
+            const ctxEditor = tinymce.get('editor-context');
+            const qstEditor = tinymce.get('editor-question');
+
+            if (ctxEditor && qstEditor && sections[index]) {
+                ctxEditor.setContent(sections[index].context || '');
+                qstEditor.setContent(sections[index].question || '');
+            }
+        }
+
+        // 9. Submit
+        function submitForm() {
+            saveCurrentData();
+            const jsonString = JSON.stringify(sections);
+            document.getElementById('sectionsJSON').value = jsonString;
+            document.getElementById('mainForm').submit();
+        }
+    </script>
+</body>
+</html>
